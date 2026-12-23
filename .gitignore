@@ -1,0 +1,6 @@
+node_modules/
+.workspace/
+output/
+data/
+test/samples/
+*.zip

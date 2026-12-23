@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Light Table</title>
+  <meta name="description" content="Bulk image processing on your own computer.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232A2E31'/%3E%3Crect x='7' y='9' width='18' height='14' rx='1.5' fill='%23EEF2F0'/%3E%3Ccircle cx='24' cy='8' r='4' fill='%23F2A007'/%3E%3C/svg%3E">
+  <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#recipe">Skip to settings</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="22" height="18" rx="2" fill="currentColor"/><circle cx="25" cy="7" r="4.5" class="brand-light"/></svg>
+      <span class="brand-name">Light Table</span>
+    </div>
+
+    <div class="preset-bar">
+      <label class="visually-hidden" for="preset-select">Preset</label>
+      <select id="preset-select" class="preset-select"></select>
+      <span class="preset-state" id="preset-state" hidden>edited</span>
+      <button type="button" class="btn btn-quiet" id="save-preset">Save preset</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-quiet" id="clear-table" disabled>Clear table</button>
+      <button type="button" class="btn btn-room" id="add-images">Add images</button>
+    </div>
+    <input type="file" id="file-input" multiple accept=".jpg,.jpeg,.jpe,.jfif,.png,.webp,.avif,.gif,.tif,.tiff,.svg,image/*" hidden>
+    <input type="file" id="folder-input" webkitdirectory multiple hidden>
+  </header>
+
+  <div class="workspace">
+    <aside class="rail" id="recipe" aria-label="Processing settings">
+      <form class="recipe" id="recipe-form" autocomplete="off" novalidate>
+
+        <!-- 1. Crop -->
+        <section class="step" data-step="crop">
+          <header class="step-head">
+            <button type="button" class="step-toggle" aria-expanded="false" aria-controls="crop-body">
+              <span class="step-no">1</span><span class="step-title">Crop</span><span class="step-summary" data-summary="crop"></span>
+            </button>
+            <label class="switch"><input type="checkbox" role="switch" name="crop.enabled" aria-label="Crop on or off"><span class="switch-track"></span></label>
+          </header>
+          <div class="step-body" id="crop-body" hidden>
+            <div class="seg" role="radiogroup" aria-label="Crop method">
+              <label><input type="radio" name="crop.mode" value="aspect"><span>Aspect ratio</span></label>
+              <label><input type="radio" name="crop.mode" value="region"><span>Exact area</span></label>
+              <label><input type="radio" name="crop.mode" value="trim"><span>Trim borders</span></label>
+            </div>
+
+            <div data-show="crop.mode=aspect">
+              <div class="field">
+                <span class="field-label">Ratio</span>
+                <div class="chips" id="ratio-chips">
+                  <button type="button" data-ratio="1:1">1:1</button>
+                  <button type="button" data-ratio="4:5">4:5</button>
+                  <button type="button" data-ratio="3:2">3:2</button>
+                  <button type="button" data-ratio="4:3">4:3</button>
+                  <button type="button" data-ratio="16:9">16:9</button>
+                  <button type="button" data-ratio="9:16">9:16</button>
+                </div>
+                <div class="pair">
+                  <label class="mini"><span>Width</span><input type="number" name="crop.ratioW" min="0.01" step="any" inputmode="decimal"></label>
+                  <span class="pair-sep" aria-hidden="true">:</span>
+                  <label class="mini"><span>Height</span><input type="number" name="crop.ratioH" min="0.01" step="any" inputmode="decimal"></label>
+                </div>
+              </div>
+              <div class="field">
+                <span class="field-label" id="anchor-label">Keep this part</span>
+                <div class="anchor-row">
+                  <div class="grid9" role="radiogroup" aria-labelledby="anchor-label" data-grid="crop.anchor"></div>
+                  <label class="check smart-check"><input type="radio" name="crop.anchor" value="smart"><span>Smart: follow the subject</span></label>
+                </div>
+              </div>
+            </div>
+
+            <div data-show="crop.mode=region">
+              <div class="seg seg-small" role="radiogroup" aria-label="Crop units">
+                <label><input type="radio" name="crop.region.unit" value="%"><span>Percent</span></label>
+                <label><input type="radio" name="crop.region.unit" value="px"><span>Pixels</span></label>
+              </div>
+              <div class="quad">
+                <label class="mini"><span>From left</span><input type="number" name="crop.region.x" min="0" step="any"></label>
+                <label class="mini"><span>From top</span><input type="number" name="crop.region.y" min="0" step="any"></label>
+                <label class="mini"><span>Width</span><input type="number" name="crop.region.width" min="0" step="any"></label>
+                <label class="mini"><span>Height</span><input type="number" name="crop.region.height" min="0" step="any"></label>
+              </div>
+              <p class="hint">Areas that run past an image's edge are cut to fit that image.</p>
+            </div>
+
+            <div data-show="crop.mode=trim">
+              <label class="field range-field">
+                <span class="field-label">Tolerance <output data-out="crop.trimThreshold"></output></span>
+                <input type="range" name="crop.trimThreshold" min="1" max="100">
+              </label>
+              <p class="hint">Removes plain borders around each image. Raise the tolerance for slightly uneven borders.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Resize -->
+        <section class="step" data-step="resize">
+          <header class="step-head">
+            <button type="button" class="step-toggle" aria-expanded="false" aria-controls="resize-body">
+              <span class="step-no">2</span><span class="step-title">Resize</span><span class="step-summary" data-summary="resize"></span>
+            </button>
+            <label class="switch"><input type="checkbox" role="switch" name="resize.enabled" aria-label="Resize on or off"><span class="switch-track"></span></label>
+          </header>
+          <div class="step-body" id="resize-body" hidden>
+            <div class="seg" role="radiogroup" aria-label="Resize method">
+              <label><input type="radio" name="resize.mode" value="dimensions"><span>By size</span></label>
+              <label><input type="radio" name="resize.mode" value="percent"><span>By percentage</span></label>
+            </div>
+            <div data-show="resize.mode=dimensions">
+              <div class="pair">
+                <label class="mini"><span>Width (px)</span><input type="number" name="resize.width" min="1" max="30000" placeholder="Auto" inputmode="numeric"></label>
+                <span class="pair-sep" aria-hidden="true">×</span>
+                <label class="mini"><span>Height (px)</span><input type="number" name="resize.height" min="1" max="30000" placeholder="Auto" inputmode="numeric"></label>
+              </div>
+              <label class="field">
+                <span class="field-label">When both are set</span>
+                <select name="resize.fit">
+                  <option value="inside">Fit inside, keep the whole image</option>
+                  <option value="cover">Fill the box, crop the overflow</option>
+                  <option value="contain">Fit inside, pad to the exact box</option>
+                  <option value="fill">Stretch to the exact box</option>
+                </select>
+              </label>
+              <label class="field color-field" data-show="resize.fit=contain">
+                <span class="field-label">Padding colour</span>
+                <input type="color" name="resize.background">
+              </label>
+              <label class="check"><input type="checkbox" name="resize.enlarge"><span>Enlarge images smaller than this</span></label>
+            </div>
+            <div data-show="resize.mode=percent">
+              <label class="field range-field">
+                <span class="field-label">Scale <output data-out="resize.percent" data-suffix="%"></output></span>
+                <input type="range" name="resize.percent" min="1" max="200" step="1">
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Watermark -->
+        <section class="step" data-step="watermark">
+          <header class="step-head">
+            <button type="button" class="step-toggle" aria-expanded="false" aria-controls="watermark-body">
+              <span class="step-no">3</span><span class="step-title">Watermark</span><span class="step-summary" data-summary="watermark"></span>
+            </button>
+            <label class="switch"><input type="checkbox" role="switch" name="watermark.enabled" aria-label="Watermark on or off"><span class="switch-track"></span></label>
+          </header>
+          <div class="step-body" id="watermark-body" hidden>
+            <div class="seg" role="radiogroup" aria-label="Watermark type">
+              <label><input type="radio" name="watermark.type" value="text"><span>Text</span></label>
+              <label><input type="radio" name="watermark.type" value="image"><span>Image</span></label>
+            </div>
+            <div data-show="watermark.type=text">
+              <label class="field">
+                <span class="field-label">Text</span>
+                <input type="text" name="watermark.text" maxlength="200">
+              </label>
+              <div class="inline">
+                <label class="color-field"><span class="field-label">Colour</span><input type="color" name="watermark.color"></label>
+                <label class="check"><input type="checkbox" name="watermark.shadow"><span>Soft shadow</span></label>
+              </div>
+            </div>
+            <div data-show="watermark.type=image">
+              <div class="wm-pick">
+                <div class="wm-preview" id="wm-preview"><span>No image chosen</span></div>
+                <div>
+                  <button type="button" class="btn btn-room-quiet" id="wm-choose">Choose image</button>
+                  <p class="hint">A PNG with a transparent background works best.</p>
+                </div>
+              </div>
+              <input type="file" id="wm-input" accept=".png,.jpg,.jpeg,.webp,.svg,.avif" hidden>
+            </div>
+            <label class="field range-field">
+              <span class="field-label">Size, share of image width <output data-out="watermark.size" data-suffix="%"></output></span>
+              <input type="range" name="watermark.size" min="2" max="100">
+            </label>
+            <label class="field range-field">
+              <span class="field-label">Opacity <output data-out="watermark.opacity" data-suffix="%"></output></span>
+              <input type="range" name="watermark.opacity" min="5" max="100">
+            </label>
+            <div class="field">
+              <span class="field-label" id="pos-label">Position</span>
+              <div class="anchor-row">
+                <div class="grid9" role="radiogroup" aria-labelledby="pos-label" data-grid="watermark.position"></div>
+                <label class="check"><input type="radio" name="watermark.position" value="tile"><span>Repeat across the image</span></label>
+              </div>
+            </div>
+            <label class="field range-field" data-show="watermark.position!=tile">
+              <span class="field-label">Distance from edge <output data-out="watermark.margin" data-suffix="%"></output></span>
+              <input type="range" name="watermark.margin" min="0" max="15" step="0.5">
+            </label>
+            <label class="field range-field" data-show="watermark.position=tile">
+              <span class="field-label">Angle <output data-out="watermark.angle" data-suffix="°"></output></span>
+              <input type="range" name="watermark.angle" min="-90" max="90">
+            </label>
+          </div>
+        </section>
+
+        <!-- 4. Format & quality -->
+        <section class="step" data-step="output">
+          <header class="step-head">
+            <button type="button" class="step-toggle" aria-expanded="true" aria-controls="output-body">
+              <span class="step-no">4</span><span class="step-title">Format and quality</span><span class="step-summary" data-summary="output"></span>
+            </button>
+          </header>
+          <div class="step-body" id="output-body">
+            <div class="seg seg-wrap" role="radiogroup" aria-label="Output format">
+              <label><input type="radio" name="output.format" value="original"><span>Keep</span></label>
+              <label><input type="radio" name="output.format" value="jpeg"><span>JPG</span></label>
+              <label><input type="radio" name="output.format" value="png"><span>PNG</span></label>
+              <label><input type="radio" name="output.format" value="webp"><span>WebP</span></label>
+              <label><input type="radio" name="output.format" value="avif"><span>AVIF</span></label>
+            </div>
+            <p class="hint" data-show="output.format=original">Each image keeps its own format. SVG becomes PNG.</p>
+
+            <label class="field range-field" data-quality="jpeg">
+              <span class="field-label">JPG quality <output data-out="output.quality.jpeg"></output></span>
+              <input type="range" name="output.quality.jpeg" min="1" max="100">
+            </label>
+            <label class="field range-field" data-quality="webp">
+              <span class="field-label">WebP quality <output data-out="output.quality.webp"></output></span>
+              <input type="range" name="output.quality.webp" min="1" max="100">
+            </label>
+            <label class="field range-field" data-quality="avif">
+              <span class="field-label">AVIF quality <output data-out="output.quality.avif"></output></span>
+              <input type="range" name="output.quality.avif" min="1" max="100">
+              <span class="hint">AVIF looks good at lower numbers than JPG; 50 to 60 suits most photos.</span>
+            </label>
+            <div data-quality="png">
+              <label class="check"><input type="checkbox" name="output.pngPalette"><span>PNG: reduce colours (much smaller, slight loss)</span></label>
+              <label class="field range-field" data-show="output.pngPalette=true">
+                <span class="field-label">PNG quality <output data-out="output.quality.png"></output></span>
+                <input type="range" name="output.quality.png" min="1" max="100">
+              </label>
+            </div>
+            <label class="check" data-lossless><input type="checkbox" name="output.lossless"><span>Lossless WebP and AVIF (larger, exact pixels)</span></label>
+
+            <div class="field">
+              <span class="field-label">Encoding</span>
+              <div class="seg seg-small" role="radiogroup" aria-label="Encoding speed">
+                <label><input type="radio" name="output.effort" value="fast"><span>Faster</span></label>
+                <label><input type="radio" name="output.effort" value="balanced"><span>Balanced</span></label>
+                <label><input type="radio" name="output.effort" value="small"><span>Smallest</span></label>
+              </div>
+            </div>
+            <label class="field color-field" data-jpeg-bg>
+              <span class="field-label">Background for transparent areas in JPG</span>
+              <input type="color" name="output.background">
+            </label>
+          </div>
+        </section>
+
+        <!-- 5. Metadata -->
+        <section class="step" data-step="metadata">
+          <header class="step-head">
+            <button type="button" class="step-toggle" aria-expanded="false" aria-controls="metadata-body">
+              <span class="step-no">5</span><span class="step-title">Metadata</span><span class="step-summary" data-summary="metadata"></span>
+            </button>
+          </header>
+          <div class="step-body" id="metadata-body" hidden>
+            <div class="radios">
+              <label class="radio"><input type="radio" name="metadata.mode" value="strip"><span><strong>Remove all</strong> Camera details, GPS location, dates and colour profile. Colours are converted to standard sRGB.</span></label>
+              <label class="radio"><input type="radio" name="metadata.mode" value="icc"><span><strong>Keep colour profile only</strong> Removes camera details and location.</span></label>
+              <label class="radio"><input type="radio" name="metadata.mode" value="keep"><span><strong>Keep everything</strong> Includes GPS location if the photo has it.</span></label>
+            </div>
+            <p class="notice" id="gps-notice" hidden></p>
+          </div>
+        </section>
+
+        <!-- 6. File names -->
+        <section class="step" data-step="rename">
+          <header class="step-head">
+            <button type="button" class="step-toggle" aria-expanded="false" aria-controls="rename-body">
+              <span class="step-no">6</span><span class="step-title">File names</span><span class="step-summary" data-summary="rename"></span>
+            </button>
+          </header>
+          <div class="step-body" id="rename-body" hidden>
+            <label class="field">
+              <span class="field-label">Pattern</span>
+              <input type="text" name="rename.pattern" maxlength="200" spellcheck="false">
+            </label>
+            <div class="tokens" aria-label="Insert into pattern">
+              <button type="button" data-token="{name}" title="Original file name">Original name</button>
+              <button type="button" data-token="{n}" title="Counter, matching the frame number">Number</button>
+              <button type="button" data-token="{w}x{h}" title="Final width and height">Size</button>
+              <button type="button" data-token="{date}" title="Date processed, YYYY-MM-DD">Date</button>
+              <button type="button" data-token="{time}" title="Time processed, HHMMSS">Time</button>
+            </div>
+            <div class="quad">
+              <label class="mini"><span>Start at</span><input type="number" name="rename.start" min="0"></label>
+              <label class="mini"><span>Digits</span><input type="number" name="rename.padding" min="1" max="10"></label>
+              <label class="mini"><span>Letter case</span>
+                <select name="rename.case"><option value="keep">As is</option><option value="lower">lower</option><option value="upper">UPPER</option></select>
+              </label>
+              <label class="mini"><span>Spaces</span>
+                <select name="rename.spaces"><option value="keep">Keep</option><option value="-">Dash -</option><option value="_">Underscore _</option></select>
+              </label>
+            </div>
+            <p class="notice notice-warn" id="token-warning" hidden></p>
+            <ol class="name-preview" id="name-preview" aria-label="Name preview"></ol>
+          </div>
+        </section>
+      </form>
+
+      <div class="rail-foot">
+        <p class="rail-note" id="rail-note">Add images to start.</p>
+        <button type="button" class="btn btn-safelight btn-wide" id="process" disabled>Process images</button>
+      </div>
+    </aside>
+
+    <main class="table" id="table" aria-label="Images">
+      <div class="table-surface" id="surface">
+        <section class="empty" id="empty">
+          <h1 class="empty-title">Drop images on the table</h1>
+          <p class="empty-copy" id="empty-copy">JPG, PNG, WebP, AVIF, GIF, TIFF or SVG, up to 200&nbsp;MB each. Whole folders work too. Nothing leaves this computer.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-ink" id="empty-add">Choose images</button>
+            <button type="button" class="btn btn-ink-quiet" id="empty-folder">Choose a folder</button>
+          </div>
+        </section>
+        <ol class="sheet" id="sheet" aria-label="Images on the table"></ol>
+      </div>
+
+      <div class="drop-veil" id="drop-veil" aria-hidden="true"><p id="drop-text">Release to add images</p></div>
+
+      <footer class="strip" id="strip" aria-live="polite">
+        <div class="meter" id="meter" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="meter-fill" id="meter-fill"></span></div>
+        <div class="strip-row">
+          <p class="strip-status" id="strip-status">No images yet.</p>
+          <dl class="stats" id="stats" hidden>
+            <div><dt>Original</dt><dd id="stat-original">0 B</dd></div>
+            <div><dt>Processed</dt><dd id="stat-output">0 B</dd></div>
+            <div><dt>Saved</dt><dd id="stat-saved">0%</dd></div>
+            <div><dt>Time</dt><dd id="stat-time">0 s</dd></div>
+          </dl>
+          <div class="strip-actions">
+            <button type="button" class="btn btn-film" id="show-skipped" hidden></button>
+            <button type="button" class="btn btn-film" id="retry-failed" hidden></button>
+            <button type="button" class="btn btn-film" id="cancel-job" hidden>Cancel</button>
+            <button type="button" class="btn btn-film" id="reveal-folder" hidden>Open folder</button>
+            <a class="btn btn-safelight" id="download-zip" hidden>Download ZIP</a>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Before / after -->
+  <dialog class="loupe" id="loupe" aria-labelledby="loupe-title">
+    <div class="loupe-frame">
+      <header class="loupe-head">
+        <h2 class="loupe-title" id="loupe-title"></h2>
+        <div class="loupe-tools">
+          <div class="seg seg-small seg-dark" role="radiogroup" aria-label="Compare view">
+            <label><input type="radio" name="loupe-view" value="split" checked><span>Slider</span></label>
+            <label><input type="radio" name="loupe-view" value="side"><span>Side by side</span></label>
+          </div>
+          <div class="seg seg-small seg-dark" role="radiogroup" aria-label="Zoom">
+            <label><input type="radio" name="loupe-zoom" value="fit" checked><span>Fit</span></label>
+            <label><input type="radio" name="loupe-zoom" value="actual"><span>100%</span></label>
+          </div>
+          <button type="button" class="icon-btn" id="loupe-prev" aria-label="Previous image" title="Previous (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button type="button" class="icon-btn" id="loupe-next" aria-label="Next image" title="Next (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          <button type="button" class="icon-btn" id="loupe-close" autofocus aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+      </header>
+      <div class="loupe-stage" id="loupe-stage">
+        <div class="compare" id="compare">
+          <figure class="compare-pane compare-before"><img id="img-before" alt="Original" draggable="false"><figcaption>Original</figcaption></figure>
+          <figure class="compare-pane compare-after"><img id="img-after" alt="Processed" draggable="false"><figcaption id="after-caption">Processed</figcaption></figure>
+          <div class="compare-handle" id="compare-handle" role="slider" tabindex="0" aria-label="Before and after divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span></span></div>
+        </div>
+        <div class="loupe-empty" id="loupe-empty" hidden>
+          <p>Not processed yet.</p>
+          <p class="hint">Preview it with the current settings, or process the whole table.</p>
+        </div>
+      </div>
+      <footer class="loupe-foot">
+        <dl class="facts" id="facts-before"></dl>
+        <div class="delta" id="delta"></div>
+        <dl class="facts" id="facts-after"></dl>
+        <div class="loupe-actions">
+          <button type="button" class="btn btn-room-quiet" id="loupe-trial">Preview current settings</button>
+          <a class="btn btn-safelight" id="loupe-download">Download</a>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- Save preset -->
+  <dialog class="sheet-dialog" id="preset-dialog" aria-labelledby="preset-dialog-title">
+    <form method="dialog" class="dialog-body" id="preset-form">
+      <h2 id="preset-dialog-title">Save preset</h2>
+      <p class="hint">Saves every setting in the left panel so you can reuse it in one click.</p>
+      <label class="field"><span class="field-label">Name</span><input type="text" id="preset-name" maxlength="60" required></label>
+      <p class="notice" id="preset-overwrite" hidden></p>
+      <p class="notice notice-error" id="preset-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-text-danger" id="preset-delete" hidden>Delete preset</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ink-quiet" value="cancel" id="preset-cancel">Cancel</button>
+        <button type="submit" class="btn btn-ink" id="preset-confirm">Save preset</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Skipped files -->
+  <dialog class="sheet-dialog" id="skipped-dialog" aria-labelledby="skipped-title">
+    <div class="dialog-body">
+      <h2 id="skipped-title">Skipped files</h2>
+      <p class="hint">These files were not added to the table.</p>
+      <ul class="skipped-list" id="skipped-list"></ul>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ink-quiet" id="skipped-clear">Clear list</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ink" id="skipped-close">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="assertive"></div>
+
+  <script src="/js/rename.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
